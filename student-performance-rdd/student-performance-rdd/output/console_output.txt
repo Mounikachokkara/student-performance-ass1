@@ -1,0 +1,484 @@
+
+====================================================================================================
+                   STUDENT ACADEMIC PERFORMANCE ANALYSIS USING APACHE SPARK RDDs
+====================================================================================================
+                          Big Data Analytics (23AID302) - Assignment 1
+
+  Spark version       : 3.5.10
+  Scala version       : 2.12.18
+  Java version        : 21.0.13.0.3
+  Master              : local[4]
+  Application ID      : local-1795582936283
+  Default parallelism : 4
+  Spark UI            : http://localhost:4040
+  Dataset             : data/Sapfile1.arff
+
+####################################################################################################
+#  TASKS 1 & 2 - STUDENT ENTITY CLASS, STUDENT OBJECTS AND CONVERSION TO AN RDD
+####################################################################################################
+  case class Student(studentId: String, name: String, department: String, semester: Int, marks: Double)
+
+--- Student objects created from the dataset -------------------------------------------------------
+  Source file             : data/Sapfile1.arff
+  Records read            : 131
+  Student objects created : 131
+  Unique student IDs      : 131
+  Unique names            : 131
+
+  First three objects as Scala prints them (case-class toString):
+    Student(STU001,Priya Bora,Physics,4,56.88)
+    Student(STU002,Arjun Bora,Economics,3,70.0)
+    Student(STU003,Ananya Gogoi,Physics,2,56.88)
+
+--- How each raw record becomes a Student (first 5 records) ----------------------------------------
+  +-----+----+-----+------+-------------------------------------------+------------+---------------+------------+-----+
+  | Row | ge | iap | esp  | Marks = 0.25 x mid(iap) + 0.75 x mid(esp) | Student ID | Name          | Department | Sem |
+  +-----+----+-----+------+-------------------------------------------+------------+---------------+------------+-----+
+  |   1 | F  | Vg  | Good | 0.25 x 70.0 + 0.75 x 52.5 = 56.88         | STU001     | Priya Bora    | Physics    |   4 |
+  |   2 | M  | Vg  | Vg   | 0.25 x 70.0 + 0.75 x 70.0 = 70.00         | STU002     | Arjun Bora    | Economics  |   3 |
+  |   3 | F  | Vg  | Good | 0.25 x 70.0 + 0.75 x 52.5 = 56.88         | STU003     | Ananya Gogoi  | Physics    |   2 |
+  |   4 | M  | Vg  | Good | 0.25 x 70.0 + 0.75 x 52.5 = 56.88         | STU004     | Rahul Gogoi   | Physics    |   3 |
+  |   5 | M  | Vg  | Vg   | 0.25 x 70.0 + 0.75 x 70.0 = 70.00         | STU005     | Bikash Saikia | English    |   6 |
+  +-----+----+-----+------+-------------------------------------------+------------+---------------+------------+-----+
+  > Marks come from the real dataset (internal assessment 'iap' and end-semester exam 'esp' bands,
+    each replaced by the midpoint of its percentage range: Best=90, Vg=70, Good=52.5, Pass=37.5,
+    Fail=15). The source is anonymised, so names are pseudonyms (gender-consistent with 'ge') and
+    Department/Semester are assigned with a fixed random seed (42) - identical on every run.
+
+--- Converting the Scala collection into an RDD ----------------------------------------------------
+  Code         : sc.parallelize(studentObjects, numSlices = 4)
+  RDD created  : studentsRDD = ParallelCollectionRDD[0]
+  Element type : Student
+  Partitions   : 4
+
+####################################################################################################
+#  TASK 3 - RDD OPERATIONS ON STUDENT RECORDS
+####################################################################################################
+
+--- 3.1  Display all student records          students.collect() -----------------------------------
+  +-----+------------+-------------------+-------------+----------+-------+
+  |   # | Student ID | Name              | Department  | Semester | Marks |
+  +-----+------------+-------------------+-------------+----------+-------+
+  |   1 | STU001     | Priya Bora        | Physics     |        4 | 56.88 |
+  |   2 | STU002     | Arjun Bora        | Economics   |        3 | 70.00 |
+  |   3 | STU003     | Ananya Gogoi      | Physics     |        2 | 56.88 |
+  |   4 | STU004     | Rahul Gogoi       | Physics     |        3 | 56.88 |
+  |   5 | STU005     | Bikash Saikia     | English     |        6 | 70.00 |
+  |   6 | STU006     | Dhruba Baruah     | Mathematics |        3 | 70.00 |
+  |   7 | STU007     | Bornali Saikia    | Chemistry   |        1 | 52.50 |
+  |   8 | STU008     | Pallavi Baruah    | Chemistry   |        3 | 52.50 |
+  |   9 | STU009     | Rimjhim Kalita    | Chemistry   |        1 | 65.63 |
+  |  10 | STU010     | Debasmita Deka    | Economics   |        6 | 65.63 |
+  |  11 | STU011     | Pranjal Kalita    | Physics     |        2 | 65.63 |
+  |  12 | STU012     | Nandini Hazarika  | Chemistry   |        4 | 65.63 |
+  |  13 | STU013     | Manash Deka       | Economics   |        4 | 52.50 |
+  |  14 | STU014     | Rohit Hazarika    | Physics     |        5 | 61.88 |
+  |  15 | STU015     | Kangkana Phukan   | Mathematics |        1 | 65.63 |
+  |  16 | STU016     | Juri Das          | Physics     |        1 | 65.63 |
+  |  17 | STU017     | Moushumi Sharma   | Physics     |        6 | 70.00 |
+  |  18 | STU018     | Ankur Phukan      | Mathematics |        6 | 56.88 |
+  |  19 | STU019     | Nayan Das         | Mathematics |        2 | 56.88 |
+  |  20 | STU020     | Kunal Sharma      | Economics   |        1 | 70.00 |
+  |  21 | STU021     | Sneha Bora        | English     |        2 | 70.00 |
+  |  22 | STU022     | Tanvi Gogoi       | Economics   |        2 | 70.00 |
+  |  23 | STU023     | Priya Baruah      | Physics     |        1 | 85.00 |
+  |  24 | STU024     | Ananya Kalita     | Mathematics |        6 | 70.00 |
+  |  25 | STU025     | Bornali Deka      | Mathematics |        2 | 56.88 |
+  |  26 | STU026     | Pallavi Hazarika  | Economics   |        3 | 56.88 |
+  |  27 | STU027     | Rimjhim Phukan    | Economics   |        5 | 70.00 |
+  |  28 | STU028     | Debasmita Das     | Physics     |        5 | 56.88 |
+  |  29 | STU029     | Sanjib Bora       | Economics   |        2 | 52.50 |
+  |  30 | STU030     | Nandini Sharma    | Chemistry   |        4 | 52.50 |
+  |  31 | STU031     | Kangkana Bora     | Mathematics |        6 | 52.50 |
+  |  32 | STU032     | Juri Gogoi        | Mathematics |        2 | 56.88 |
+  |  33 | STU033     | Moushumi Saikia   | English     |        3 | 56.88 |
+  |  34 | STU034     | Partha Gogoi      | Economics   |        2 | 52.50 |
+  |  35 | STU035     | Arjun Baruah      | Physics     |        4 | 37.50 |
+  |  36 | STU036     | Sneha Baruah      | Physics     |        6 | 48.75 |
+  |  37 | STU037     | Tanvi Kalita      | Economics   |        2 | 52.50 |
+  |  38 | STU038     | Rahul Kalita      | Economics   |        6 | 56.88 |
+  |  39 | STU039     | Bikash Deka       | Chemistry   |        5 | 65.63 |
+  |  40 | STU040     | Dhruba Hazarika   | Physics     |        4 | 70.00 |
+  |  41 | STU041     | Pranjal Phukan    | Physics     |        5 | 70.00 |
+  |  42 | STU042     | Manash Das        | Economics   |        3 | 70.00 |
+  |  43 | STU043     | Rohit Sharma      | Mathematics |        4 | 65.63 |
+  |  44 | STU044     | Ankur Bora        | English     |        1 | 80.63 |
+  |  45 | STU045     | Nayan Gogoi       | Economics   |        2 | 90.00 |
+  |  46 | STU046     | Kunal Saikia      | Mathematics |        1 | 70.00 |
+  |  47 | STU047     | Sanjib Baruah     | Economics   |        4 | 70.00 |
+  |  48 | STU048     | Partha Kalita     | English     |        4 | 52.50 |
+  |  49 | STU049     | Priya Hazarika    | English     |        1 | 37.50 |
+  |  50 | STU050     | Arjun Hazarika    | Chemistry   |        5 | 90.00 |
+  |  51 | STU051     | Rahul Phukan      | Physics     |        5 | 90.00 |
+  |  52 | STU052     | Ananya Phukan     | Mathematics |        2 | 90.00 |
+  |  53 | STU053     | Bikash Das        | Economics   |        2 | 52.50 |
+  |  54 | STU054     | Bornali Das       | English     |        3 | 70.00 |
+  |  55 | STU055     | Pallavi Sharma    | Physics     |        3 | 70.00 |
+  |  56 | STU056     | Rimjhim Bora      | Chemistry   |        5 | 90.00 |
+  |  57 | STU057     | Debasmita Gogoi   | Mathematics |        2 | 70.00 |
+  |  58 | STU058     | Nandini Saikia    | Chemistry   |        1 | 70.00 |
+  |  59 | STU059     | Kangkana Baruah   | Chemistry   |        2 | 90.00 |
+  |  60 | STU060     | Juri Kalita       | Chemistry   |        4 | 70.00 |
+  |  61 | STU061     | Moushumi Deka     | Chemistry   |        1 | 70.00 |
+  |  62 | STU062     | Sneha Hazarika    | Economics   |        2 | 56.88 |
+  |  63 | STU063     | Tanvi Phukan      | Mathematics |        1 | 75.00 |
+  |  64 | STU064     | Priya Sharma      | Mathematics |        4 | 56.88 |
+  |  65 | STU065     | Ananya Bora       | Economics   |        5 | 70.00 |
+  |  66 | STU066     | Dhruba Sharma     | Mathematics |        3 | 52.50 |
+  |  67 | STU067     | Pranjal Bora      | Economics   |        5 | 70.00 |
+  |  68 | STU068     | Manash Gogoi      | Mathematics |        3 | 56.88 |
+  |  69 | STU069     | Rohit Saikia      | Physics     |        3 | 70.00 |
+  |  70 | STU070     | Ankur Baruah      | Mathematics |        2 | 56.88 |
+  |  71 | STU071     | Nayan Kalita      | Economics   |        6 | 70.00 |
+  |  72 | STU072     | Kunal Deka        | Chemistry   |        6 | 52.50 |
+  |  73 | STU073     | Sanjib Hazarika   | English     |        6 | 75.00 |
+  |  74 | STU074     | Partha Phukan     | Economics   |        6 | 70.00 |
+  |  75 | STU075     | Arjun Sharma      | Mathematics |        6 | 70.00 |
+  |  76 | STU076     | Rahul Bora        | Physics     |        6 | 52.50 |
+  |  77 | STU077     | Bikash Gogoi      | Chemistry   |        4 | 41.25 |
+  |  78 | STU078     | Dhruba Saikia     | Chemistry   |        2 | 41.25 |
+  |  79 | STU079     | Pranjal Baruah    | Physics     |        6 | 52.50 |
+  |  80 | STU080     | Manash Kalita     | Mathematics |        4 | 45.63 |
+  |  81 | STU081     | Rohit Deka        | English     |        1 | 52.50 |
+  |  82 | STU082     | Ankur Hazarika    | Physics     |        3 | 52.50 |
+  |  83 | STU083     | Bornali Gogoi     | Physics     |        1 | 37.50 |
+  |  84 | STU084     | Pallavi Saikia    | Physics     |        4 | 52.50 |
+  |  85 | STU085     | Rimjhim Baruah    | English     |        2 | 41.25 |
+  |  86 | STU086     | Debasmita Kalita  | English     |        3 | 52.50 |
+  |  87 | STU087     | Nandini Deka      | Chemistry   |        1 | 56.88 |
+  |  88 | STU088     | Kangkana Hazarika | Chemistry   |        4 | 56.88 |
+  |  89 | STU089     | Juri Phukan       | Mathematics |        1 | 41.25 |
+  |  90 | STU090     | Nayan Phukan      | English     |        5 | 52.50 |
+  |  91 | STU091     | Kunal Das         | Chemistry   |        2 | 52.50 |
+  |  92 | STU092     | Sanjib Sharma     | Physics     |        2 | 70.00 |
+  |  93 | STU093     | Moushumi Das      | English     |        6 | 41.25 |
+  |  94 | STU094     | Sneha Sharma      | Chemistry   |        4 | 52.50 |
+  |  95 | STU095     | Tanvi Bora        | Mathematics |        4 | 56.88 |
+  |  96 | STU096     | Priya Saikia      | Economics   |        4 | 52.50 |
+  |  97 | STU097     | Ananya Baruah     | Chemistry   |        5 | 56.88 |
+  |  98 | STU098     | Bornali Kalita    | Chemistry   |        6 | 70.00 |
+  |  99 | STU099     | Pallavi Deka      | English     |        6 | 41.25 |
+  | 100 | STU100     | Rimjhim Hazarika  | Economics   |        1 | 56.88 |
+  | 101 | STU101     | Partha Bora       | English     |        3 | 70.00 |
+  | 102 | STU102     | Arjun Saikia      | Economics   |        3 | 45.63 |
+  | 103 | STU103     | Rahul Baruah      | English     |        2 | 45.63 |
+  | 104 | STU104     | Bikash Kalita     | Mathematics |        2 | 52.50 |
+  | 105 | STU105     | Dhruba Deka       | English     |        3 | 45.63 |
+  | 106 | STU106     | Pranjal Hazarika  | Physics     |        2 | 45.63 |
+  | 107 | STU107     | Manash Phukan     | Economics   |        5 | 56.88 |
+  | 108 | STU108     | Rohit Das         | English     |        2 | 41.25 |
+  | 109 | STU109     | Debasmita Phukan  | English     |        6 | 52.50 |
+  | 110 | STU110     | Ankur Sharma      | Economics   |        2 | 41.25 |
+  | 111 | STU111     | Nayan Bora        | Physics     |        6 | 37.50 |
+  | 112 | STU112     | Kunal Gogoi       | Chemistry   |        6 | 45.63 |
+  | 113 | STU113     | Sanjib Saikia     | Economics   |        6 | 41.25 |
+  | 114 | STU114     | Nandini Das       | Chemistry   |        2 | 41.25 |
+  | 115 | STU115     | Kangkana Sharma   | English     |        2 | 37.50 |
+  | 116 | STU116     | Juri Bora         | Physics     |        2 | 52.50 |
+  | 117 | STU117     | Partha Baruah     | Economics   |        4 | 52.50 |
+  | 118 | STU118     | Arjun Deka        | Chemistry   |        4 | 70.00 |
+  | 119 | STU119     | Rahul Hazarika    | Mathematics |        1 | 41.25 |
+  | 120 | STU120     | Bikash Phukan     | Economics   |        1 | 70.00 |
+  | 121 | STU121     | Moushumi Gogoi    | Chemistry   |        1 | 56.88 |
+  | 122 | STU122     | Dhruba Das        | Chemistry   |        5 | 41.25 |
+  | 123 | STU123     | Pranjal Sharma    | Economics   |        4 | 56.88 |
+  | 124 | STU124     | Manash Bora       | Chemistry   |        6 | 52.50 |
+  | 125 | STU125     | Rohit Gogoi       | Physics     |        2 | 56.88 |
+  | 126 | STU126     | Ankur Saikia      | Economics   |        4 | 41.25 |
+  | 127 | STU127     | Nayan Baruah      | Chemistry   |        4 | 41.25 |
+  | 128 | STU128     | Kunal Kalita      | Economics   |        4 | 52.50 |
+  | 129 | STU129     | Sneha Saikia      | English     |        4 | 56.88 |
+  | 130 | STU130     | Sanjib Deka       | Physics     |        2 | 41.25 |
+  | 131 | STU131     | Partha Hazarika   | Economics   |        4 | 41.25 |
+  +-----+------------+-------------------+-------------+----------+-------+
+  > 131 records displayed. collect() returns the distributed records to the driver; that is fine for
+    this small dataset (rdd.foreach(println) would print on the executors instead of the driver
+    console).
+
+--- 3.2  Students who scored more than 75 marks          students.filter(_.marks > 75) -------------
+  +---+------------+-----------------+-------------+----------+-------+
+  | # | Student ID | Name            | Department  | Semester | Marks |
+  +---+------------+-----------------+-------------+----------+-------+
+  | 1 | STU045     | Nayan Gogoi     | Economics   |        2 | 90.00 |
+  | 2 | STU050     | Arjun Hazarika  | Chemistry   |        5 | 90.00 |
+  | 3 | STU051     | Rahul Phukan    | Physics     |        5 | 90.00 |
+  | 4 | STU052     | Ananya Phukan   | Mathematics |        2 | 90.00 |
+  | 5 | STU056     | Rimjhim Bora    | Chemistry   |        5 | 90.00 |
+  | 6 | STU059     | Kangkana Baruah | Chemistry   |        2 | 90.00 |
+  | 7 | STU023     | Priya Baruah    | Physics     |        1 | 85.00 |
+  | 8 | STU044     | Ankur Bora      | English     |        1 | 80.63 |
+  +---+------------+-----------------+-------------+----------+-------+
+  > 8 of 131 students scored more than 75. 2 student(s) scored exactly 75.00 and are correctly
+    excluded because the condition is strictly 'more than 75'.
+
+--- 3.3  Total number of students in each department          map(d -> 1).reduceByKey(_ + _) -------
+  +-------------+----------+---------+
+  | Department  | Students |   Share |
+  +-------------+----------+---------+
+  | Chemistry   |       28 |  21.4 % |
+  | Economics   |       32 |  24.4 % |
+  | English     |       21 |  16.0 % |
+  | Mathematics |       23 |  17.6 % |
+  | Physics     |       27 |  20.6 % |
+  | TOTAL       |      131 | 100.0 % |
+  +-------------+----------+---------+
+  > Cross-check with countByKey(): identical counts; department totals add up to 131 = number of
+    records (131).
+
+--- 3.4  Average marks of students          map(_.marks).aggregate((0.0, 0L))(...) -----------------
+  Sum of marks                   : 7674.58
+  Number of students             : 131
+  Average marks                  : 58.58
+  Cross-check (DoubleRDD.mean()) : 58.58
+
+  Average marks per department (aggregateByKey):
+  +-------------+----------+---------+--------+---------+
+  | Department  | Students | Average | Lowest | Highest |
+  +-------------+----------+---------+--------+---------+
+  | Chemistry   |       28 |   59.42 |  41.25 |   90.00 |
+  | Economics   |       32 |   59.30 |  41.25 |   90.00 |
+  | English     |       21 |   54.44 |  37.50 |   80.63 |
+  | Mathematics |       23 |   60.30 |  41.25 |   90.00 |
+  | Physics     |       27 |   58.64 |  37.50 |   90.00 |
+  +-------------+----------+---------+--------+---------+
+
+--- 3.5  Student with the highest marks          students.reduce(Student.better) -------------------
+  Student ID : STU045
+  Name       : Nayan Gogoi
+  Department : Economics
+  Semester   : 2
+  Marks      : 90.00
+
+  > 6 students share the highest score of 90.00. reduce() keeps the higher marks and, on a tie, the
+    smaller student ID, so the answer is deterministic. All students with the top score:
+  +------------+-----------------+-------------+----------+-------+
+  | Student ID | Name            | Department  | Semester | Marks |
+  +------------+-----------------+-------------+----------+-------+
+  | STU045     | Nayan Gogoi     | Economics   |        2 | 90.00 |
+  | STU050     | Arjun Hazarika  | Chemistry   |        5 | 90.00 |
+  | STU051     | Rahul Phukan    | Physics     |        5 | 90.00 |
+  | STU052     | Ananya Phukan   | Mathematics |        2 | 90.00 |
+  | STU056     | Rimjhim Bora    | Chemistry   |        5 | 90.00 |
+  | STU059     | Kangkana Baruah | Chemistry   |        2 | 90.00 |
+  +------------+-----------------+-------------+----------+-------+
+
+####################################################################################################
+#  TASK 4 - DIFFERENCE BETWEEN RDD TRANSFORMATIONS AND ACTIONS
+####################################################################################################
+  +-----------------------+-----------------------------------------+------------------------------------------+
+  | Aspect                | Transformation                          | Action                                   |
+  +-----------------------+-----------------------------------------+------------------------------------------+
+  | Returns               | a new RDD                               | a value to the driver (or writes output) |
+  | Evaluation            | lazy - only added to the lineage        | eager - executes the lineage now         |
+  | Launches a Spark job? | no                                      | yes, one or more                         |
+  | Examples              | map, filter, flatMap, reduceByKey, join | count, collect, reduce, first, take, sum |
+  | Sub-types             | narrow (no shuffle) / wide (shuffle)    | -                                        |
+  +-----------------------+-----------------------------------------+------------------------------------------+
+
+  Live demonstration (jobs counted by a SparkListener registered on the SparkContext):
+  +------+---------------------------------------------+-----------------------+--------------------------+------+-------+
+  | Step | Code                                        | Type                  | What came back           | Jobs |    ms |
+  +------+---------------------------------------------+-----------------------+--------------------------+------+-------+
+  | T1   | students.map(s => (s.department, s.marks))  | Narrow transformation | new MapPartitionsRDD[23] |    0 |   7.5 |
+  | T2   | deptMarks.filter(_._2 >= 60)                | Narrow transformation | new MapPartitionsRDD[24] |    0 |  11.5 |
+  | T3   | strong.mapValues(_ => 1).reduceByKey(_ + _) | Wide transformation   | new ShuffledRDD[26]      |    0 |  30.3 |
+  | A1   | strongPerDept.count()                       | Action                | Long = 5                 |    1 | 176.8 |
+  | A2   | strongPerDept.collect()                     | Action                | Array of 5 pairs         |    1 |  84.4 |
+  | A3   | strong.first()                              | Action                | (Economics, 70.00)       |    1 |  43.8 |
+  | A4   | strong.values.sum()                         | Action                | Double = 3612.55         |    1 |  51.3 |
+  +------+---------------------------------------------+-----------------------+--------------------------+------+-------+
+  A2 result - students with marks >= 60 per department: Chemistry=11, Economics=13, English=6, Mathematics=9, Physics=11
+
+  * T1-T3 returned immediately and launched 0 jobs: each only created a new RDD object that
+    remembers its parent and the function to apply. Even T3, a wide transformation that will need a
+    shuffle, did no work.
+  * A1-A4 each launched a job: an action is the only thing that makes Spark compute the lineage and
+    return a result to the driver.
+
+####################################################################################################
+#  TASK 5 - SPARK'S LAZY EVALUATION BEHAVIOUR
+####################################################################################################
+  > Evidence used: an accumulator counts how many times the map() function body really executes, and
+    the SparkListener counts launched jobs. With eager evaluation both would grow as soon as the
+    code is written.
+
+--- Step 1 - define several chained transformations ------------------------------------------------
+    val upperNames  = students.map { s => mapCalls.add(1); s.copy(name = s.name.toUpperCase) }
+    val seniors     = upperNames.filter(_.semester >= 4)
+    val seniorMarks = seniors.map(s => (s.department, s.marks))
+
+  Time taken to define all three : 16.39 ms
+  Spark jobs launched            : 0
+  map() function executions      : 0
+  > Nothing has been computed. Spark has only recorded the plan (the lineage) shown below:
+    (4) seniorMarksRDD MapPartitionsRDD[30] at map at StudentPerformanceAnalysis.scala:310 []
+     |  seniorsRDD MapPartitionsRDD[29] at filter at StudentPerformanceAnalysis.scala:309 []
+     |  upperNamesRDD MapPartitionsRDD[28] at map at StudentPerformanceAnalysis.scala:308 []
+     |  studentsRDD ParallelCollectionRDD[0] at parallelize at StudentPerformanceAnalysis.scala:133 []
+
+--- Step 2 - call actions and observe when the work actually happens -------------------------------
+  +---+----------------------------+--------+------+------------+------------+-----------------------------------------+
+  | # | Code                       | Result | Jobs | map() runs | Total runs | What it shows                           |
+  +---+----------------------------+--------+------+------------+------------+-----------------------------------------+
+  | 1 | seniorMarks.count()        | 63     |    1 |        131 |        131 | lineage runs; each record mapped once   |
+  | 2 | seniorMarks.count()        | 63     |    1 |        131 |        262 | not cached: recomputed from the source  |
+  | 3 | seniorMarks.cache()        | marked |    0 |          0 |        262 | cache() is lazy too: only marks the RDD |
+  | 4 | seniorMarks.count()        | 63     |    1 |        131 |        393 | computed again and stored in memory     |
+  | 5 | seniorMarks.count()        | 63     |    1 |          0 |        393 | read from memory: map() not executed    |
+  | 6 | seniorMarks.take(3).length | 3      |    1 |          0 |        393 | read from memory                        |
+  +---+----------------------------+--------+------+------------+------------+-----------------------------------------+
+
+  * Pipelining: the job of action 1 had 1 stage(s) with 4 task(s). map -> filter -> map are narrow
+    transformations, so each task streamed its records through all three functions in one pass
+    without materialising the intermediate RDDs.
+  * Lineage after caching. Only seniorMarksRDD holds cached data (the CachedPartitions line);
+    toDebugString simply repeats the root RDD's storage level on every line.
+    (4) seniorMarksRDD MapPartitionsRDD[30] at map at StudentPerformanceAnalysis.scala:310 [Memory Deserialized 1x Replicated]
+     |       CachedPartitions: 4; MemorySize: 4.3 KiB; DiskSize: 0.0 B
+     |  seniorsRDD MapPartitionsRDD[29] at filter at StudentPerformanceAnalysis.scala:309 [Memory Deserialized 1x Replicated]
+     |  upperNamesRDD MapPartitionsRDD[28] at map at StudentPerformanceAnalysis.scala:308 [Memory Deserialized 1x Replicated]
+     |  studentsRDD ParallelCollectionRDD[0] at parallelize at StudentPerformanceAnalysis.scala:133 [Memory Deserialized 1x Replicated]
+
+--- Step 3 - the well-known exception: sortBy ------------------------------------------------------
+  > sortBy is a transformation, yet defining it launched 1 job(s). Its RangePartitioner must first
+    sample the data to choose the partition boundaries. The sort itself still waits for an action:
+    byMarks.first() = STU045 with 90.00 marks.
+
+####################################################################################################
+#  TASK 6 - EXAMINING THE DAG GENERATED BY SPARK
+####################################################################################################
+  * On an action the DAGScheduler walks the lineage backwards from the final RDD and cuts it into
+    STAGES at every shuffle (wide) dependency. Narrow dependencies stay inside one stage and are
+    pipelined. Every stage runs one TASK per partition; only the last stage of a job is a
+    ResultStage, all others are ShuffleMapStages.
+  * Reading toDebugString: (n) = number of partitions; every deeper indentation that starts with
+    '+-' is a shuffle boundary (a new stage); lines starting with '|' belong to the same stage.
+
+--- DAG 1 - average marks per department          map -> reduceByKey -> mapValues ------------------
+  deptAverage.toDebugString:
+    (4) deptAverageRDD MapPartitionsRDD[38] at mapValues at StudentPerformanceAnalysis.scala:383 []
+     |  ShuffledRDD[37] at reduceByKey at StudentPerformanceAnalysis.scala:382 []
+     +-(4) MapPartitionsRDD[36] at map at StudentPerformanceAnalysis.scala:381 []
+        |  studentsRDD ParallelCollectionRDD[0] at parallelize at StudentPerformanceAnalysis.scala:133 []
+
+  Stages of the job launched by deptAverage.collect():
+    Job 23 (2 stage(s) in its DAG)
+      Stage 31  ShuffleMapStage   4 tasks   EXECUTED                        [map at StudentPerformanceAnalysis.scala:381]
+                RDDs pipelined in this stage: studentsRDD[0] -> MapPartitionsRDD[36]
+      Stage 32  ResultStage       4 tasks   EXECUTED                        [collect at StudentPerformanceAnalysis.scala:388]
+                RDDs pipelined in this stage: ShuffledRDD[37] -> deptAverageRDD[38]
+    Result: Chemistry=59.42, Economics=59.30, English=54.44, Mathematics=60.30, Physics=58.64
+
+  A second action on the same RDD, deptAverage.count():
+    Job 24 (2 stage(s) in its DAG)
+      Stage 33  ShuffleMapStage   4 tasks   SKIPPED (shuffle output reused) [map at StudentPerformanceAnalysis.scala:381]
+                RDDs pipelined in this stage: studentsRDD[0] -> MapPartitionsRDD[36]
+      Stage 34  ResultStage       4 tasks   EXECUTED                        [count at StudentPerformanceAnalysis.scala:392]
+                RDDs pipelined in this stage: ShuffledRDD[37] -> deptAverageRDD[38]
+  > The ShuffleMapStage was SKIPPED: the shuffle files written by the previous job were still on the
+    executors' local disks, so Spark reused them and ran only the ResultStage (shown as a grey
+    'skipped' stage in the Spark UI).
+
+--- DAG 2 - students above their department's average          map -> join -> filter ---------------
+  aboveAverage.toDebugString:
+    (4) aboveDeptAverageRDD MapPartitionsRDD[43] at filter at StudentPerformanceAnalysis.scala:402 []
+     |  MapPartitionsRDD[42] at join at StudentPerformanceAnalysis.scala:401 []
+     |  MapPartitionsRDD[41] at join at StudentPerformanceAnalysis.scala:401 []
+     |  CoGroupedRDD[40] at join at StudentPerformanceAnalysis.scala:401 []
+     +-(4) studentsByDeptRDD MapPartitionsRDD[39] at map at StudentPerformanceAnalysis.scala:399 []
+     |  |  studentsRDD ParallelCollectionRDD[0] at parallelize at StudentPerformanceAnalysis.scala:133 []
+     |  deptAverageRDD MapPartitionsRDD[38] at mapValues at StudentPerformanceAnalysis.scala:383 []
+     |  ShuffledRDD[37] at reduceByKey at StudentPerformanceAnalysis.scala:382 []
+     +-(4) MapPartitionsRDD[36] at map at StudentPerformanceAnalysis.scala:381 []
+        |  studentsRDD ParallelCollectionRDD[0] at parallelize at StudentPerformanceAnalysis.scala:133 []
+
+  Stages of the job launched by aboveAverage.count():
+    Job 25 (3 stage(s) in its DAG)
+      Stage 35  ShuffleMapStage   4 tasks   EXECUTED                        [map at StudentPerformanceAnalysis.scala:399]
+                RDDs pipelined in this stage: studentsRDD[0] -> studentsByDeptRDD[39]
+      Stage 36  ShuffleMapStage   4 tasks   SKIPPED (shuffle output reused) [map at StudentPerformanceAnalysis.scala:381]
+                RDDs pipelined in this stage: studentsRDD[0] -> MapPartitionsRDD[36]
+      Stage 37  ResultStage       4 tasks   EXECUTED                        [count at StudentPerformanceAnalysis.scala:407]
+                RDDs pipelined in this stage: ShuffledRDD[37] -> deptAverageRDD[38] -> CoGroupedRDD[40] -> MapPartitionsRDD[41] -> MapPartitionsRDD[42] -> aboveDeptAverageRDD[43]
+  > 52 students scored above their own department's average. The join needed only ONE new shuffle:
+    deptAverageRDD was already hash-partitioned by department (by reduceByKey), so Spark kept that
+    side in place (narrow dependency) and shuffled only studentsByDeptRDD. The old reduceByKey stage
+    was skipped again.
+  > Graphical DAG: run with --keep-alive and open the Spark UI -> Jobs -> select a job -> 'DAG
+    Visualization' (screenshots of this run are in docs/images).
+
+####################################################################################################
+#  TASK 7 - HOW SPARK DISTRIBUTES THE PROCESSING ACROSS THE CLUSTER
+####################################################################################################
+
+--- Resources used by this run ---------------------------------------------------------------------
+  Master URL         : local[4]
+  Deployment         : local mode: driver + one executor in a single JVM, worker threads act as cores
+  Executors          : localhost:35679
+  Task slots (cores) : 4
+  Partitions of RDD  : 4
+
+--- Which task processed which partition          mapPartitionsWithIndex + TaskContext -------------
+  +-----------+---------+---------------+----------+---------+------------------------------------------------------------------+
+  | Partition | Records | Student IDs   | Executor | Task ID | Thread that ran the task                                         |
+  +-----------+---------+---------------+----------+---------+------------------------------------------------------------------+
+  |         0 |      32 | STU001-STU032 | driver   |     131 | Executor task launch worker for task 0.0 in stage 38.0 (TID 131) |
+  |         1 |      33 | STU033-STU065 | driver   |     132 | Executor task launch worker for task 1.0 in stage 38.0 (TID 132) |
+  |         2 |      33 | STU066-STU098 | driver   |     133 | Executor task launch worker for task 2.0 in stage 38.0 (TID 133) |
+  |         3 |      33 | STU099-STU131 | driver   |     134 | Executor task launch worker for task 3.0 in stage 38.0 (TID 134) |
+  +-----------+---------+---------------+----------+---------+------------------------------------------------------------------+
+  > This collect() launched 1 job with 1 stage of 4 tasks - one task per partition - which ran in
+    parallel on the executor's 4 task slots. parallelize() cut the 131 records into contiguous
+    slices, so each task processed only its own subset of students.
+
+--- How a shuffle routes records by key          HashPartitioner(4) --------------------------------
+  +------------------+--------------+----------------+------------------------+----------+
+  | Department (key) | key.hashCode | hashCode mod 4 | Partition it landed in | Students |
+  +------------------+--------------+----------------+------------------------+----------+
+  | Chemistry        |  -1607036796 |              0 |                      0 |       28 |
+  | Economics        |   -732012802 |              2 |                      2 |       32 |
+  | English          |     60895824 |              0 |                      0 |       21 |
+  | Mathematics      |   1501363638 |              2 |                      2 |       23 |
+  | Physics          |   1078558247 |              3 |                      3 |       27 |
+  +------------------+--------------+----------------+------------------------+----------+
+  > During a shuffle every map-side task writes its records into one bucket per reduce partition
+    (chosen by the key's hash), and every reduce-side task fetches its bucket from all map tasks.
+    That guarantees all records of one department meet in the same task, which is what makes
+    reduceByKey / join correct.
+
+--- Execution flow for every action in this program ------------------------------------------------
+  1. The driver program creates the SparkContext, which connects to the cluster manager (here: local
+     mode).
+  2. The cluster manager launches executors (JVM processes) on worker nodes; each offers task slots
+     (cores).
+  3. Transformations only build the lineage graph on the driver - no data moves (Task 5).
+  4. An action submits a job: the DAGScheduler splits the lineage into stages at shuffle boundaries
+     (Task 6).
+  5. Each stage becomes a set of tasks, one per partition; the TaskScheduler sends them to
+     executors, preferring nodes that already hold the data (data locality).
+  6. Executors run the tasks in parallel, keep cached partitions in memory and write shuffle files
+     to local disk.
+  7. Results of the final stage return to the driver (collect/count/reduce) or are written to
+     storage.
+  8. If an executor fails, lost partitions are recomputed from the lineage - no data replication
+     needed.
+
+====================================================================================================
+                              SUMMARY - ALL ASSIGNMENT TASKS EXECUTED
+====================================================================================================
+  +------+------------------------------------------+------------------------------------------------------------------+
+  | Task | Requirement                              | Implemented with                                                 |
+  +------+------------------------------------------+------------------------------------------------------------------+
+  | 1    | Student entity class                     | case class Student(studentId, name, department, semester, marks) |
+  | 2    | Student objects -> RDD                   | StudentDataLoader.load(...) + sc.parallelize(students, 4)        |
+  | 3    | Display / filter / count / average / max | collect, filter, reduceByKey, aggregate, reduce                  |
+  | 4    | Transformations vs actions               | job counts per operation via SparkListener                       |
+  | 5    | Lazy evaluation                          | accumulator + job counts, cache(), sortBy exception              |
+  | 6    | DAG examination                          | toDebugString + stages captured per job (executed/skipped)       |
+  | 7    | Distribution across the cluster          | partition -> task mapping, HashPartitioner routing               |
+  +------+------------------------------------------+------------------------------------------------------------------+
+  Spark jobs run   : 28
+  Stages completed : 38
+
+Spark UI is live at http://localhost:4040 - open Jobs -> a job -> 'DAG Visualization'.
+Press ENTER to stop the application...
